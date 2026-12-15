@@ -1104,8 +1104,7 @@
       <h1 class="app-title">📦 Учёт вещей и продаж</h1>
       <div class="header-actions">
         <button id="install-btn" class="btn-header" hidden>📲 Установить</button>
-        <button id="help-btn" class="btn-header btn-help">На экран</button>
-      </div>
+        </div>
     </div>
     <div class="stats-bar">
       <div class="stat-box">
@@ -1851,10 +1850,7 @@
           installBtn.hidden = true;
         }
       });
-
-      document.getElementById('help-btn').addEventListener('click', () => openModal('help-modal'));
       document.getElementById('backup-btn').addEventListener('click', () => openModal('backup-modal'));
-
       document.querySelectorAll('[data-close]').forEach(btn => {
         btn.addEventListener('click', () => closeModal(btn.dataset.close));
       });
