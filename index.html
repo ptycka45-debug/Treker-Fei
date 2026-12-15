@@ -1,8 +1,26 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAAA1BMVEUzQVX64j6vAAAAIUlEQVR42u3BMQEAAADCoPVPbQ0PoAAAAAAAAAAAAPgY2AAABn812kAAAAAASUVORK5CYII=">
+
+  <script>
+    window.__deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      window.__deferredInstallPrompt = e;
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.hidden = false;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      window.__deferredInstallPrompt = null;
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.hidden = true;
+      if (typeof showToast === 'function') {
+        showToast('Приложение установлено на главный экран!');
+      }
+    });
+  </script>
+" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#334155">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -41,106 +59,28 @@
         // Дымчато-сланцевый фон
         const grad = ctx.createLinearGradient(0, 0, size, size);
         grad.addColorStop(0, '#334155');
-        grad.addColorStop(1, '#1e293b');
-        ctx.fillStyle = grad;
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAAA1BMVEUzQVX64j6vAAAAIUlEQVR42u3BMQEAAADCoPVPbQ0PoAAAAAAAAAAAAPgY2AAABn812kAAAAAASUVORK5CYII=">
 
-        if (isMaskable) {
-          ctx.fillRect(0, 0, size, size);
-        } else {
-          const r = size * 0.22;
-          ctx.beginPath();
-          ctx.moveTo(r, 0);
-          ctx.lineTo(size - r, 0);
-          ctx.quadraticCurveTo(size, 0, size, r);
-          ctx.lineTo(size, size - r);
-          ctx.quadraticCurveTo(size, size, size - r, size);
-          ctx.lineTo(r, size);
-          ctx.quadraticCurveTo(0, size, 0, size - r);
-          ctx.lineTo(0, r);
-          ctx.quadraticCurveTo(0, 0, r, 0);
-          ctx.closePath();
-          ctx.fill();
-        }
+  <script>
+    window.__deferredInstallPrompt = null;
 
-        // Безопасный отступ 10%+ по краям для maskable
-        const pad = isMaskable ? size * 0.14 : size * 0.16;
-        const inner = size - pad * 2;
-        const cx = size / 2;
-        const cy = size / 2;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      window.__deferredInstallPrompt = e;
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.hidden = false;
+    });
 
-        // Коробка / сумка
-        ctx.fillStyle = '#e2e8f0';
-        const boxW = inner * 0.68;
-        const boxH = inner * 0.54;
-        const boxX = cx - boxW / 2;
-        const boxY = cy - boxH / 2 + inner * 0.08;
-        const br = size * 0.04;
-
-        ctx.beginPath();
-        if (ctx.roundRect) {
-          ctx.roundRect(boxX, boxY, boxW, boxH, br);
-        } else {
-          ctx.rect(boxX, boxY, boxW, boxH);
-        }
-        ctx.fill();
-
-        // Ручка сумки
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = Math.max(4, size * 0.045);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(cx, boxY, boxW * 0.26, Math.PI, 0, false);
-        ctx.stroke();
-
-        // Знак рубля в центре
-        ctx.fillStyle = '#1e293b';
-        ctx.font = `bold ${Math.round(boxH * 0.62)}px -apple-system, BlinkMacSystemFont, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('₽', cx, boxY + boxH * 0.54);
-
-        return canvas.toDataURL('image/png');
+    window.addEventListener('appinstalled', () => {
+      window.__deferredInstallPrompt = null;
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.hidden = true;
+      if (typeof showToast === 'function') {
+        showToast('Приложение установлено на главный экран!');
       }
-
-      try {
-        const icon192 = renderIcon(192, false);
-        const icon512 = renderIcon(512, false);
-        const icon512Mask = renderIcon(512, true);
-
-        const appleIcon = document.getElementById('apple-touch-icon');
-        if (appleIcon) appleIcon.href = icon192;
-
-        const baseUrl = new URL('./', window.location.href).href;
-        const startUrl = new URL('./index.html', window.location.href).href;
-
-        const manifestObj = {
-          id: baseUrl,
-          name: 'Учёт вещей и продаж',
-          short_name: 'Учёт вещей',
-          description: 'Учёт забранных вещей, находок, контактов и продаж',
-          start_url: startUrl,
-          scope: baseUrl,
-          display: 'standalone',
-          orientation: 'portrait',
-          background_color: '#cbd5e1',
-          theme_color: '#334155',
-          icons: [
-            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
-            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
-            { src: icon512Mask, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-          ]
-        };
-
-        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(blob);
-        const manifestLink = document.getElementById('manifest-link');
-        if (manifestLink) manifestLink.href = manifestUrl;
-      } catch (err) {
-        console.warn('Не удалось сформировать динамический манифест:', err);
-      }
-    })();
+    });
   </script>
-
   <style>
     :root {
       /* Средняя дымчато-сланцевая палитра (ни яркая белая, ни тёмная) */
