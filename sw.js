@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pickup-tracker-cache-v2';
+const CACHE_NAME = 'pickup-tracker-cache-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
