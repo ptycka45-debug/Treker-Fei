@@ -1,64 +1,13 @@
-  <link rel="manifest" href="./manifest.json">
-  <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAAA1BMVEUzQVX64j6vAAAAIUlEQVR42u3BMQEAAADCoPVPbQ0PoAAAAAAAAAAAAPgY2AAABn812kAAAAAASUVORK5CYII=">
-
-  <script>
-    window.__deferredInstallPrompt = null;
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      window.__deferredInstallPrompt = e;
-      const btn = document.getElementById('install-btn');
-      if (btn) btn.hidden = false;
-    });
-
-    window.addEventListener('appinstalled', () => {
-      window.__deferredInstallPrompt = null;
-      const btn = document.getElementById('install-btn');
-      if (btn) btn.hidden = true;
-      if (typeof showToast === 'function') {
-        showToast('Приложение установлено на главный экран!');
-      }
-    });
-  </script>
-" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#334155">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Учёт вещей">
   <title>Учёт вещей и продаж</title>
-  <link id="manifest-link" rel="manifest" href="./manifest.json">
-  <link id="apple-touch-icon" rel="apple-touch-icon" href="">
-
-  <script>
-    // 1. Ранний перехват beforeinstallprompt и генерация растровых PNG-иконок до загрузки DOM
-    window.__deferredInstallPrompt = null;
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      window.__deferredInstallPrompt = e;
-      const btn = document.getElementById('install-btn');
-      if (btn) btn.hidden = false;
-    });
-
-    window.addEventListener('appinstalled', () => {
-      window.__deferredInstallPrompt = null;
-      const btn = document.getElementById('install-btn');
-      if (btn) btn.hidden = true;
-      if (typeof showToast === 'function') {
-        showToast('Приложение установлено на главный экран!');
-      }
-    });
-
-    (function initDynamicPWA() {
-      function renderIcon(size, isMaskable) {
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-
-        // Дымчато-сланцевый фон
-        const grad = ctx.createLinearGradient(0, 0, size, size);
-        grad.addColorStop(0, '#334155');
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAAA1BMVEUzQVX64j6vAAAAIUlEQVR42u3BMQEAAADCoPVPbQ0PoAAAAAAAAAAAAPgY2AAABn812kAAAAAASUVORK5CYII=">
 
@@ -81,9 +30,9 @@
       }
     });
   </script>
+
   <style>
     :root {
-      /* Средняя дымчато-сланцевая палитра (ни яркая белая, ни тёмная) */
       --bg: #cbd5e1;
       --bg-subtle: #d8e0ea;
       --surface: #e2e8f0;
@@ -1887,7 +1836,6 @@
       loadRecords();
       renderAll();
 
-      // Проверка отложенного события установки PWA
       const installBtn = document.getElementById('install-btn');
       if (window.__deferredInstallPrompt) {
         installBtn.hidden = false;
