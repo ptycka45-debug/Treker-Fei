@@ -1,11 +1,12 @@
-const CACHE_NAME = 'pickup-tracker-cache-v3';
+const CACHE_NAME = 'pickup-tracker-cache-v4';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
-// Установка Service Worker и предварительное кэширование основных файлов
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -14,7 +15,6 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Активация и автоматическая очистка старых версий кэша
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
@@ -27,10 +27,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Стратегия Stale-While-Revalidate для офлайн-работы и фонового обновления
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
