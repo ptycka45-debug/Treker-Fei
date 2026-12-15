@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#334155">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Учёт вещей">
+  <title>Учёт вещей и продаж</title>
+  <link id="manifest-link" rel="manifest" href="./manifest.json">
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="">
+
+  <script>
+    // 1. Ранний перехват beforeinstallprompt и генерация растровых PNG-иконок до загрузки DOM
+    window.__deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      window.__deferredInstallPrompt = e;
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.hidden = false;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      window.__deferredInstallPrompt = null;
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.hidden = true;
+      if (typeof showToast === 'function') {
+        showToast('Приложение установлено на главный экран!');
+      }
+    });
+
+    (function initDynamicPWA() {
+      function renderIcon(size, isMaskable) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        // Дымчато-сланцевый фон
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, '#334155');
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+
+        if (isMaskable) {
+          ctx.fillRect(0, 0, size, size);
+        } else {
+          const r = size * 0.22;
+          ctx.beginPath();
+          ctx.moveTo(r, 0);
+          ctx.lineTo(size - r, 0);
+          ctx.quadraticCurveTo(size, 0, size, r);
+          ctx.lineTo(size, size - r);
+          ctx.quadraticCurveTo(size, size, size - r, size);
+          ctx.lineTo(r, size);
+          ctx.quadraticCurveTo(0, size, 0, size - r);
+          ctx.lineTo(0, r);
+          ctx.quadraticCurveTo(0, 0, r, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Безопасный отступ 10%+ по краям для maskable
+        const pad = isMaskable ? size * 0.14 : size * 0.16;
+        const inner = size - pad * 2;
+        const cx = size / 2;
+        const cy = size / 2;
+
+        // Коробка / сумка
+        ctx.fillStyle = '#e2e8f0';
+        const boxW = inner * 0.68;
+        const boxH = inner * 0.54;
+        const boxX = cx - boxW / 2;
+        const boxY = cy - boxH / 2 + inner * 0.08;
+        const br = size * 0.04;
+
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(boxX, boxY, boxW, boxH, br);
+        } else {
+          ctx.rect(boxX, boxY, boxW, boxH);
+        }
+        ctx.fill();
+
+        // Ручка сумки
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = Math.max(4, size * 0.045);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(cx, boxY, boxW * 0.26, Math.PI, 0, false);
+        ctx.stroke();
+
+        // Знак рубля в центре
+        ctx.fillStyle = '#1e293b';
+        ctx.font = `bold ${Math.round(boxH * 0.62)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('₽', cx, boxY + boxH * 0.54);
+
+        return canvas.toDataURL('image/png');
+      }
+
+      try {
+        const icon192 = renderIcon(192, false);
+        const icon512 = renderIcon(512, false);
+        const icon512Mask = renderIcon(512, true);
+
+        const appleIcon = document.getElementById('apple-touch-icon');
+        if (appleIcon) appleIcon.href = icon192;
+
+        const baseUrl = new URL('./', window.location.href).href;
+        const startUrl = new URL('./index.html', window.location.href).href;
+
+        const manifestObj = {
+          id: baseUrl,
+          name: 'Учёт вещей и продаж',
+          short_name: 'Учёт вещей',
+          description: 'Учёт забранных вещей, находок, контактов и продаж',
+          start_url: startUrl,
+          scope: baseUrl,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#cbd5e1',
+          theme_color: '#334155',
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: icon512Mask, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(blob);
+        const manifestLink = document.getElementById('manifest-link');
+        if (manifestLink) manifestLink.href = manifestUrl;
+      } catch (err) {
+        console.warn('Не удалось сформировать динамический манифест:', err);
+      }
+    })();
+  </script>
+
+  <style>
+    :root {
+      /* Средняя дымчато-сланцевая палитра (ни яркая белая, ни тёмная) */
+      --bg: #cbd5e1;
+      --bg-subtle: #d8e0ea;
+      --surface: #e2e8f0;
+      --surface-elevated: #edf2f7;
+      --header-bg: #334155;
+      --header-grad: linear-gradient(135deg, #334155, #475569);
+      --primary: #2563eb;
+      --primary-soft: #3b82f6;
+      --accent: #0d9488;
+      --text: #1e293b;
+      --text-muted: #475569;
+      --border: #b6c2d1;
+      --border-strong: #94a3b8;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --fairy-bg: #f3e8ff;
+      --fairy-text: #6b21a8;
+      --fairy-border: #c084fc;
+      --tg: #0284c7;
+      --wa: #16a34a;
+      --max: #7c3aed;
+      --radius: 16px;
+      --shadow: 0 2px 8px rgba(30, 41, 59, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      touch-action: manipulation;
+      overscroll-behavior-y: none;
+      min-height: 100vh;
+    }
+
+    body {
+      padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    }
+
+    /* Шапка */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--header-grad);
+      color: #f1f5f9;
+      padding: calc(12px + env(safe-area-inset-top)) 14px 13px;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.22);
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .app-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.2px;
+      color: #f8fafc;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-header {
+      border: none;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.1s;
+    }
+
+    .btn-header:active {
+      transform: scale(0.96);
+    }
+
+    #install-btn {
+      background: #fde047;
+      color: #1e293b;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    #install-btn[hidden] {
+      display: none !important;
+    }
+
+    .btn-help {
+      background: rgba(255, 255, 255, 0.15);
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .stat-box {
+      background: rgba(15, 23, 42, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 11px;
+      padding: 7px 9px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #cbd5e1;
+      display: block;
+    }
+
+    .stat-value {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 1px;
+      display: block;
+      color: #f8fafc;
+    }
+
+    /* Основной контейнер */
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 12px 12px 0;
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .search-input {
+      flex: 1;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-elevated);
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      background: #f8fafc;
+    }
+
+    .icon-btn {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 0 12px;
+      font-size: 17px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+    }
+
+    /* Вкладки и кнопка Свернуть/Развернуть */
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .view-tabs {
+      flex: 1;
+      display: flex;
+      background: #b6c2d1;
+      border-radius: 11px;
+      padding: 3px;
+    }
+
+    .view-tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 7px 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .view-tab.active {
+      background: var(--surface-elevated);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
+    }
+
+    .btn-toggle-all {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 11px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-toggle-all:active {
+      background: #cbd5e1;
+    }
+
+    /* Группа по человеку */
+    .person-group {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 11px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+    }
+
+    .group-header {
+      padding: 12px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      background: var(--surface-elevated);
+    }
+
+    .group-header:active {
+      background: #dce4ee;
+    }
+
+    .group-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .group-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .group-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .count-badge {
+      background: #334155;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .messenger-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      color: #fff;
+      letter-spacing: 0.2px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .msg-telegram { background: var(--tg); }
+    .msg-whatsapp { background: var(--wa); }
+    .msg-max { background: var(--max); }
+    .msg-fairy {
+      background: var(--fairy-bg);
+      color: var(--fairy-text);
+      border: 1px solid var(--fairy-border);
+    }
+
+    .group-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .group-right {
+      text-align: right;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .group-sum {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--success);
+    }
+
+    .chevron {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      transition: transform 0.2s;
+    }
+
+    .person-group.collapsed .chevron {
+      transform: rotate(-90deg);
+    }
+
+    .person-group.collapsed .group-items {
+      display: none;
+    }
+
+    .group-items {
+      border-top: 1px solid var(--border);
+      background: var(--bg-subtle);
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    /* Карточка одной записи */
+    .pickup-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 13px;
+      padding: 11px;
+    }
+
+    .pickup-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .pickup-top-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pickup-date {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .terms-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #cbd5e1;
+      color: #1e293b;
+      border: 1px solid #94a3b8;
+    }
+
+    .terms-pill.free {
+      background: #ccfbf1;
+      color: #115e59;
+      border-color: #5eead4;
+    }
+
+    .terms-pill.exchange {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #fcd34d;
+    }
+
+    /* Нумерованный список вещей с полем суммы */
+    .items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 6px 0 9px;
+    }
+
+    .item-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 6px 8px;
+      transition: background 0.15s;
+    }
+
+    .item-row.sold {
+      background: #d1fae5;
+      border-color: #86efac;
+    }
+
+    .item-num {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 18px;
+    }
+
+    .item-name {
+      flex: 1;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .item-row.sold .item-name {
+      text-decoration: line-through;
+      color: #475569;
+      opacity: 0.85;
+    }
+
+    .inline-price-wrap {
+      display: flex;
+      align-items: center;
+      background: #f8fafc;
+      border: 1px solid #94a3b8;
+      border-radius: 7px;
+      padding: 2px 6px;
+      width: 86px;
+      flex-shrink: 0;
+    }
+
+    .item-row.sold .inline-price-wrap {
+      border-color: #16a34a;
+      background: #f0fdf4;
+    }
+
+    .inline-price-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      text-align: right;
+      outline: none;
+      padding: 2px 2px 2px 0;
+    }
+
+    .inline-price-input::placeholder {
+      font-weight: 400;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    .currency-sign {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    .pickup-address {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .pickup-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px dashed var(--border-strong);
+      padding-top: 8px;
+      gap: 8px;
+    }
+
+    .card-total {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--success);
+    }
+
+    .card-total.zero {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-sm {
+      border: 1px solid var(--border-strong);
+      background: #e2e8f0;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .btn-sm:active {
+      background: #cbd5e1;
+    }
+
+    .btn-sm.add-repeat {
+      background: #334155;
+      color: #f8fafc;
+      border-color: #1e293b;
+      text-align: center;
+      padding: 8px;
+      font-size: 13px;
+    }
+
+    .btn-sm.delete {
+      color: var(--danger);
+      border-color: #fca5a5;
+      background: var(--danger-bg);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--text-muted);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .empty-icon {
+      font-size: 46px;
+      margin-bottom: 10px;
+    }
+
+    /* Плавающая кнопка */
+    .fab {
+      position: fixed;
+      right: 16px;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 28px;
+      height: 54px;
+      padding: 0 20px;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      z-index: 25;
+    }
+
+    .fab:active {
+      transform: scale(0.96);
+    }
+
+    /* Модальные окна */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background: var(--surface-elevated);
+      width: 100%;
+      max-width: 600px;
+      border-radius: 22px 22px 0 0;
+      padding: 16px 16px calc(22px + env(safe-area-inset-bottom));
+      max-height: 92vh;
+      overflow-y: auto;
+      border-top: 1px solid var(--border-strong);
+      animation: slideUp 0.2s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .close-btn {
+      background: #cbd5e1;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 16px;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+      position: relative;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .form-control {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 15px;
+      font-family: inherit;
+      color: var(--text);
+      background: #f8fafc;
+      outline: none;
+    }
+
+    .form-control:focus {
+      border-color: var(--primary);
+      background: #ffffff;
+    }
+
+    /* Кастомный выпадающий список автодополнения */
+    .autocomplete-dropdown {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      background: #f8fafc;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      max-height: 210px;
+      overflow-y: auto;
+      z-index: 70;
+      display: none;
+    }
+
+    .autocomplete-dropdown.open {
+      display: block;
+    }
+
+    .ac-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ac-item:last-child {
+      border-bottom: none;
+    }
+
+    .ac-item:active, .ac-item:hover {
+      background: #e2e8f0;
+    }
+
+    .ac-main {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .ac-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .ac-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #cbd5e1;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    /* Чекбокс "От феи" */
+    .fairy-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--fairy-bg);
+      border: 1px solid var(--fairy-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+
+    .fairy-toggle-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fairy-text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fairy-toggle input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: #7e22ce;
+    }
+
+    /* Селекторы мессенджеров и условий */
+    .pill-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .pill-selector.two-cols {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .pill-opt {
+      border: 2px solid var(--border-strong);
+      background: #e2e8f0;
+      border-radius: 11px;
+      padding: 9px 6px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .pill-opt.selected[data-val="Telegram"] {
+      border-color: var(--tg);
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .pill-opt.selected[data-val="Max"] {
+      border-color: var(--max);
+      background: #f3e8ff;
+      color: #6b21a8;
+    }
+
+    .pill-opt.selected[data-val="WhatsApp"] {
+      border-color: var(--wa);
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .pill-opt.selected[data-terms="free"] {
+      border-color: #0d9488;
+      background: #ccfbf1;
+      color: #115e59;
+    }
+
+    .pill-opt.selected[data-terms="exchange"] {
+      border-color: #d97706;
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    /* Заголовок списка вещей и кнопка "Вставить списком" */
+    .items-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .btn-bulk-toggle {
+      background: #dbeafe;
+      border: 1px solid #93c5fd;
+      color: #1d4ed8;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-bulk-toggle:active {
+      background: #bfdbfe;
+    }
+
+    /* Панель быстрого ввода списком */
+    .bulk-box {
+      background: #e2e8f0;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    .bulk-box.open {
+      display: block;
+    }
+
+    .bulk-textarea {
+      width: 100%;
+      min-height: 92px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #f8fafc;
+      color: var(--text);
+      resize: vertical;
+      outline: none;
+    }
+
+    .bulk-textarea:focus {
+      border-color: var(--primary);
+    }
+
+    .bulk-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 5px 0 8px;
+      line-height: 1.35;
+    }
+
+    .bulk-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-bulk-apply {
+      flex: 1;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-bulk-cancel {
+      background: #cbd5e1;
+      color: var(--text);
+      border: none;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Конструктор списка вещей в форме */
+    .form-items-container {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+
+    .form-item-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .form-item-idx {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 18px;
+    }
+
+    .form-item-name {
+      flex: 1;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 14px;
+      background: #f8fafc;
+      color: var(--text);
+      outline: none;
+    }
+
+    .form-item-price {
+      width: 82px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 9px 8px;
+      font-size: 14px;
+      font-weight: 700;
+      background: #f8fafc;
+      color: var(--text);
+      text-align: right;
+      outline: none;
+    }
+
+    .btn-remove-item {
+      background: #fee2e2;
+      color: var(--danger);
+      border: 1px solid #fca5a5;
+      border-radius: 8px;
+      width: 32px;
+      height: 36px;
+      font-size: 14px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-add-item-row {
+      width: 100%;
+      background: #e2e8f0;
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: #1e293b;
+      color: #f8fafc;
+      border: none;
+      border-radius: 13px;
+      padding: 13px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+
+    .btn-primary:active {
+      background: #0f172a;
+    }
+
+    .btn-outline {
+      width: 100%;
+      background: #e2e8f0;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .help-step {
+      background: #e2e8f0;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 11px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .help-step strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #0f172a;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 9px 16px;
+      border-radius: 22px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.25s;
+      z-index: 100;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-top">
+      <h1 class="app-title">📦 Учёт вещей и продаж</h1>
+      <div class="header-actions">
+        <button id="install-btn" class="btn-header" hidden>📲 Установить</button>
+        <button id="help-btn" class="btn-header btn-help">На экран</button>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-box">
+        <span class="stat-label">Людей</span>
+        <span class="stat-value" id="stat-people">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Записей</span>
+        <span class="stat-value" id="stat-pickups">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Продано на</span>
+        <span class="stat-value" id="stat-revenue">0 ₽</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="controls-row">
+      <input type="search" id="search-input" class="search-input" placeholder="Поиск по имени, вещи, адресу...">
+      <button id="backup-btn" class="icon-btn" title="Резервная копия JSON">💾</button>
+    </div>
+
+    <div class="toolbar-row">
+      <div class="view-tabs">
+        <button class="view-tab active" data-view="grouped">По людям</button>
+        <button class="view-tab" data-view="chronological">По дате</button>
+      </div>
+      <button id="toggle-all-btn" class="btn-toggle-all">↕️ Свернуть</button>
+    </div>
+
+    <div id="records-list"></div>
+  </main>
+
+  <button id="add-fab" class="fab">＋ Добавить</button>
+
+  <!-- Модальное окно добавления / редактирования -->
+  <div id="entry-modal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Новая запись</h2>
+        <button class="close-btn" data-close="entry-modal">✕</button>
+      </div>
+      <form id="entry-form" autocomplete="off">
+        <input type="hidden" id="entry-id">
+
+        <label class="fairy-toggle">
+          <span class="fairy-toggle-label">✨ Нашла (от феи)</span>
+          <input type="checkbox" id="entry-fairy">
+        </label>
+
+        <div class="form-group" id="name-group">
+          <label class="form-label" for="entry-name">Имя / источник *</label>
+          <input type="text" id="entry-name" class="form-control" placeholder="Начните вводить или выберите из списка..." required autocomplete="off">
+          <div id="name-dropdown" class="autocomplete-dropdown"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="entry-date">Дата *</label>
+          <input type="date" id="entry-date" class="form-control" required>
+        </div>
+
+        <div class="form-group" id="messenger-group">
+          <label class="form-label">Мессенджер переписки</label>
+          <div class="pill-selector">
+            <div class="pill-opt selected" data-msg="Telegram" data-val="Telegram">Telegram</div>
+            <div class="pill-opt" data-msg="Max" data-val="Max">Max</div>
+            <div class="pill-opt" data-msg="WhatsApp" data-val="WhatsApp">WhatsApp</div>
+          </div>
+          <input type="hidden" id="entry-messenger" value="Telegram">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Условия получения</label>
+          <div class="pill-selector two-cols">
+            <div class="pill-opt selected" data-terms="free">🎁 Бесплатно</div>
+            <div class="pill-opt" data-terms="exchange">🤝 За что-то</div>
+          </div>
+          <input type="hidden" id="entry-terms-type" value="free">
+          <input type="text" id="entry-terms-note" class="form-control" style="margin-top:7px; display:none;" placeholder="За что именно? (шоколадка, 200 ₽, обмен...)">
+        </div>
+
+        <div class="form-group" id="address-group">
+          <label class="form-label" for="entry-address">Адрес / место</label>
+          <input type="text" id="entry-address" class="form-control" placeholder="Выберите прошлый адрес или введите новый..." autocomplete="off">
+          <div id="address-dropdown" class="autocomplete-dropdown"></div>
+        </div>
+
+        <div class="form-group">
+          <div class="items-header-row">
+            <label class="form-label" style="margin-bottom:0;">Список вещей и сумма продажи (₽)</label>
+            <button type="button" id="toggle-bulk-btn" class="btn-bulk-toggle">📋 Вставить списком</button>
+          </div>
+
+          <!-- Панель быстрого ввода списком -->
+          <div id="bulk-box" class="bulk-box">
+            <textarea id="bulk-textarea" class="bulk-textarea" placeholder="Вставьте текст из переписки, каждая вещь с новой строки:&#10;Куртка зимняя&#10;Сапоги 38 р-р&#10;Пакет детских книг"></textarea>
+            <div class="bulk-hint">Поддерживаются перенос строки, точка с запятой (;), нумерация и маркеры (-, •).</div>
+            <div class="bulk-actions">
+              <button type="button" id="apply-bulk-btn" class="btn-bulk-apply">Добавить в список</button>
+              <button type="button" id="cancel-bulk-btn" class="btn-bulk-cancel">Отмена</button>
+            </div>
+          </div>
+
+          <div id="form-items-container" class="form-items-container"></div>
+          <button type="button" id="add-item-row-btn" class="btn-add-item-row">＋ Добавить ещё вещь</button>
+        </div>
+
+        <button type="submit" class="btn-primary">Сохранить</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Окно инструкции установки -->
+  <div id="help-modal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">Установка на экран телефона</h2>
+        <button class="close-btn" data-close="help-modal">✕</button>
+      </div>
+      <div class="help-step">
+        <strong>🍎 iPhone / iPad (Safari)</strong>
+        1. Нажмите <b>«Поделиться»</b> (квадрат со стрелкой вверх).<br>
+        2. Выберите <b>«На экран „Домой“»</b> → <b>«Добавить»</b>.
+      </div>
+      <div class="help-step">
+        <strong>🤖 Android (Chrome / Яндекс / Edge)</strong>
+        1. Нажмите кнопку <b>«Установить»</b> в шапке или меню браузера (<b>⋮</b>).<br>
+        2. Выберите <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.
+      </div>
+      <button class="btn-primary" data-close="help-modal">Понятно</button>
+    </div>
+  </div>
+
+  <!-- Окно резервной копии -->
+  <div id="backup-modal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">Резервная копия (JSON)</h2>
+        <button class="close-btn" data-close="backup-modal">✕</button>
+      </div>
+      <p style="font-size: 13px; color: var(--text-muted); margin-top: 0;">
+        Данные сохраняются в памяти телефона. Выгрузите резервную копию, чтобы перенести записи на другое устройство.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button id="export-btn" class="btn-primary">⬇️ Скачать файл (.json)</button>
+        <button id="import-trigger-btn" class="btn-outline">⬆️ Загрузить из файла (.json)</button>
+        <input type="file" id="import-file-input" accept=".json,application/json" hidden>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // Регистрация Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Ошибка регистрации Service Worker:', err);
+        });
+      });
+    }
+
+    const STORAGE_KEY = 'pickup_tracker_records_v2';
+    let records = [];
+    let currentView = 'grouped';
+    let collapsedGroups = new Set();
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          records = JSON.parse(raw);
+          if (!Array.isArray(records)) records = [];
+        } else {
+          records = [];
+        }
+      } catch (e) {
+        records = [];
+      }
+    }
+
+    function saveRecords(rerender = true) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      if (rerender) renderAll();
+      else updateStats();
+    }
+
+    function formatMoney(num) {
+      return (Number(num) || 0).toLocaleString('ru-RU') + ' ₽';
+    }
+
+    function formatDate(isoDate) {
+      if (!isoDate) return '';
+      const [y, m, d] = isoDate.split('-');
+      return `${d}.${m}.${y}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function normalizeName(name) {
+      return (name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    // Сбор уникальных контактов и адресов из базы для быстрого выпадающего списка
+    function getKnownContacts() {
+      const map = new Map();
+      const sorted = [...records].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+      sorted.forEach(r => {
+        const key = normalizeName(r.name);
+        if (!key) return;
+        if (!map.has(key)) {
+          map.set(key, {
+            name: r.name.trim(),
+            address: (r.address || '').trim(),
+            messenger: r.messenger || 'Telegram',
+            isFairy: !!r.isFairy,
+            count: 1
+          });
+        } else {
+          const existing = map.get(key);
+          existing.count += 1;
+          if (!existing.address && r.address) existing.address = r.address.trim();
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function getKnownAddresses() {
+      const map = new Map();
+      const sorted = [...records].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+      sorted.forEach(r => {
+        const addr = (r.address || '').trim();
+        if (!addr) return;
+        const key = addr.toLowerCase().replace(/\s+/g, ' ');
+        if (!map.has(key)) {
+          map.set(key, {
+            address: addr,
+            lastPerson: (r.name || '').trim(),
+            count: 1
+          });
+        } else {
+          map.get(key).count += 1;
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function updateStats() {
+      const uniquePeople = new Set(records.map(r => normalizeName(r.name)).filter(Boolean));
+      const totalRevenue = records.reduce((sum, r) => {
+        const itemsSum = (r.items || []).reduce((s, it) => {
+          const val = Number(it.price);
+          return s + (!isNaN(val) && it.price !== '' && it.price !== null ? val : 0);
+        }, 0);
+        return sum + itemsSum;
+      }, 0);
+
+      document.getElementById('stat-people').textContent = uniquePeople.size;
+      document.getElementById('stat-pickups').textContent = records.length;
+      document.getElementById('stat-revenue').textContent = formatMoney(totalRevenue);
+    }
+
+    function getSourceBadgeHtml(rec) {
+      if (rec.isFairy) {
+        return `<span class="messenger-badge msg-fairy">✨ От феи</span>`;
+      }
+      const m = (rec.messenger || 'Telegram').toLowerCase();
+      const cls = m === 'telegram' ? 'msg-telegram'
+        : m === 'whatsapp' ? 'msg-whatsapp'
+        : m === 'max' ? 'msg-max' : 'msg-telegram';
+      return `<span class="messenger-badge ${cls}">${escapeHtml(rec.messenger || 'Telegram')}</span>`;
+    }
+
+    function getTermsBadgeHtml(rec) {
+      if (rec.termsType === 'exchange') {
+        const note = rec.termsNote ? `: ${escapeHtml(rec.termsNote)}` : '';
+        return `<span class="terms-pill exchange">🤝 За что-то${note}</span>`;
+      }
+      return `<span class="terms-pill free">🎁 Бесплатно</span>`;
+    }
+
+    // Мгновенное обновление цены вещи прямо из списка
+    window.updateItemPriceInline = function(recordId, itemIdx, value) {
+      const rec = records.find(r => r.id === recordId);
+      if (!rec || !rec.items[itemIdx]) return;
+
+      const cleanVal = value.trim() === '' ? '' : Number(value);
+      rec.items[itemIdx].price = cleanVal;
+      saveRecords(false);
+
+      const rowEl = document.getElementById(`item-row-${recordId}-${itemIdx}`);
+      if (rowEl) {
+        const isSold = cleanVal !== '' && !isNaN(cleanVal) && cleanVal > 0;
+        rowEl.classList.toggle('sold', isSold);
+      }
+
+      const cardTotal = rec.items.reduce((s, it) => {
+        const v = Number(it.price);
+        return s + (!isNaN(v) && it.price !== '' && it.price !== null ? v : 0);
+      }, 0);
+      const cardTotalEl = document.getElementById(`card-total-${recordId}`);
+      if (cardTotalEl) {
+        cardTotalEl.textContent = cardTotal > 0 ? `Итого: ${formatMoney(cardTotal)}` : 'Не продано';
+        cardTotalEl.classList.toggle('zero', cardTotal <= 0);
+      }
+
+      const groupKey = normalizeName(rec.name) || 'без имени';
+      const groupSum = records
+        .filter(r => (normalizeName(r.name) || 'без имени') === groupKey)
+        .reduce((sum, r) => sum + (r.items || []).reduce((s, it) => {
+          const v = Number(it.price);
+          return s + (!isNaN(v) && it.price !== '' && it.price !== null ? v : 0);
+        }, 0), 0);
+
+      const groupSumEl = document.querySelector(`[data-group-sum="${CSS.escape(groupKey)}"]`);
+      if (groupSumEl) {
+        groupSumEl.textContent = formatMoney(groupSum);
+      }
+    };
+
+    function renderRecordCard(rec, showPersonName = false) {
+      const items = rec.items || [];
+      const cardTotal = items.reduce((s, it) => {
+        const v = Number(it.price);
+        return s + (!isNaN(v) && it.price !== '' && it.price !== null ? v : 0);
+      }, 0);
+
+      const itemsHtml = items.map((it, idx) => {
+        const hasPrice = it.price !== '' && it.price !== null && !isNaN(Number(it.price)) && Number(it.price) > 0;
+        return `
+          <div class="item-row ${hasPrice ? 'sold' : ''}" id="item-row-${rec.id}-${idx}">
+            <span class="item-num">${idx + 1}.</span>
+            <span class="item-name">${escapeHtml(it.name)}</span>
+            <div class="inline-price-wrap">
+              <input
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="1"
+                class="inline-price-input"
+                placeholder="цена"
+                value="${hasPrice ? it.price : ''}"
+                oninput="updateItemPriceInline('${rec.id}', ${idx}, this.value)"
+              >
+              <span class="currency-sign">₽</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="pickup-card">
+          <div class="pickup-top">
+            <div class="pickup-top-left">
+              <span class="pickup-date">📅 ${formatDate(rec.date)}${showPersonName ? ` • ${escapeHtml(rec.name)}` : ''}</span>
+              ${getSourceBadgeHtml(rec)}
+            </div>
+            ${getTermsBadgeHtml(rec)}
+          </div>
+
+          <div class="items-list">
+            ${itemsHtml}
+          </div>
+
+          ${rec.address ? `<div class="pickup-address">📍 ${escapeHtml(rec.address)}</div>` : ''}
+
+          <div class="pickup-footer">
+            <span id="card-total-${rec.id}" class="card-total ${cardTotal <= 0 ? 'zero' : ''}">
+              ${cardTotal > 0 ? `Итого: ${formatMoney(cardTotal)}` : 'Не продано'}
+            </span>
+            <div class="card-actions">
+              <button class="btn-sm" onclick="editRecord('${rec.id}')">✏️ Изм.</button>
+              <button class="btn-sm delete" onclick="deleteRecord('${rec.id}')">🗑️</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateToggleAllButtonState(groupKeys) {
+      const btn = document.getElementById('toggle-all-btn');
+      if (!btn) return;
+      if (currentView !== 'grouped' || groupKeys.length === 0) {
+        btn.style.display = 'none';
+        return;
+      }
+      btn.style.display = 'inline-flex';
+      const allCollapsed = groupKeys.every(k => collapsedGroups.has(k));
+      btn.textContent = allCollapsed ? '↕️ Развернуть' : '↕️ Свернуть';
+    }
+
+    function renderAll() {
+      updateStats();
+
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const filtered = records.filter(r => {
+        if (!query) return true;
+        const itemsText = (r.items || []).map(i => i.name).join(' ').toLowerCase();
+        return (
+          (r.name || '').toLowerCase().includes(query) ||
+          itemsText.includes(query) ||
+          (r.address || '').toLowerCase().includes(query) ||
+          (r.messenger || '').toLowerCase().includes(query) ||
+          (r.isFairy && 'от феи'.includes(query))
+        );
+      });
+
+      filtered.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+
+      const container = document.getElementById('records-list');
+
+      if (filtered.length === 0) {
+        updateToggleAllButtonState([]);
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📭</div>
+            <div>${records.length === 0 ? 'Пока нет ни одной записи.<br>Нажмите «＋ Добавить», чтобы внести первую.' : 'По вашему запросу ничего не найдено.'}</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentView === 'chronological') {
+        updateToggleAllButtonState([]);
+        container.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;">
+          ${filtered.map(rec => renderRecordCard(rec, true)).join('')}
+        </div>`;
+        return;
+      }
+
+      // Группировка по человеку / источнику
+      const groupsMap = new Map();
+      filtered.forEach(rec => {
+        const key = normalizeName(rec.name) || 'без имени';
+        if (!groupsMap.has(key)) {
+          groupsMap.set(key, {
+            key,
+            displayName: rec.name.trim(),
+            records: [],
+            totalSold: 0,
+            lastDate: rec.date || '',
+            lastAddress: rec.address || '',
+            lastMessenger: rec.messenger || 'Telegram',
+            isFairy: !!rec.isFairy
+          });
+        }
+        const g = groupsMap.get(key);
+        g.records.push(rec);
+        const recSum = (rec.items || []).reduce((s, it) => {
+          const v = Number(it.price);
+          return s + (!isNaN(v) && it.price !== '' && it.price !== null ? v : 0);
+        }, 0);
+        g.totalSold += recSum;
+        if (!g.lastAddress && rec.address) g.lastAddress = rec.address;
+      });
+
+      const groups = Array.from(groupsMap.values());
+      updateToggleAllButtonState(groups.map(g => g.key));
+
+      container.innerHTML = groups.map(g => {
+        const isCollapsed = collapsedGroups.has(g.key);
+        const badgeHtml = g.isFairy
+          ? `<span class="messenger-badge msg-fairy">✨ От феи</span>`
+          : `<span class="messenger-badge ${g.lastMessenger.toLowerCase() === 'whatsapp' ? 'msg-whatsapp' : g.lastMessenger.toLowerCase() === 'max' ? 'msg-max' : 'msg-telegram'}">${escapeHtml(g.lastMessenger)}</span>`;
+
+        return `
+          <section class="person-group ${isCollapsed ? 'collapsed' : ''}" data-group="${escapeHtml(g.key)}">
+            <div class="group-header" onclick="toggleGroup('${escapeHtml(g.key)}')">
+              <div class="group-info">
+                <div class="group-name-row">
+                  <h3 class="group-name">${escapeHtml(g.displayName)}</h3>
+                  <span class="count-badge">${g.records.length}</span>
+                  ${badgeHtml}
+                </div>
+                <div class="group-meta">
+                  ${formatDate(g.lastDate)}${g.lastAddress ? ` • ${escapeHtml(g.lastAddress)}` : ''}
+                </div>
+              </div>
+              <div class="group-right">
+                <span class="group-sum" data-group-sum="${escapeHtml(g.key)}">${formatMoney(g.totalSold)}</span>
+                <span class="chevron">▼</span>
+              </div>
+            </div>
+            <div class="group-items">
+              <button class="btn-sm add-repeat" onclick="addRepeatForPerson('${escapeHtml(g.displayName)}', '${escapeHtml(g.lastAddress)}', '${escapeHtml(g.lastMessenger)}', ${g.isFairy})">
+                ＋ Добавить ещё раз
+              </button>
+              ${g.records.map(rec => renderRecordCard(rec, false)).join('')}
+            </div>
+          </section>
+        `;
+      }).join('');
+    }
+
+    window.toggleGroup = function(key) {
+      if (collapsedGroups.has(key)) collapsedGroups.delete(key);
+      else collapsedGroups.add(key);
+      renderAll();
+    };
+
+    // Управление полями формы
+    function setMessengerUI(val) {
+      const normalized = ['Telegram', 'Max', 'WhatsApp'].includes(val) ? val : 'Telegram';
+      document.getElementById('entry-messenger').value = normalized;
+      document.querySelectorAll('[data-msg]').forEach(el => {
+        el.classList.toggle('selected', el.dataset.msg === normalized);
+      });
+    }
+
+    function setTermsUI(type, note = '') {
+      const normalized = type === 'exchange' ? 'exchange' : 'free';
+      document.getElementById('entry-terms-type').value = normalized;
+      document.querySelectorAll('[data-terms]').forEach(el => {
+        el.classList.toggle('selected', el.dataset.terms === normalized);
+      });
+      const noteInput = document.getElementById('entry-terms-note');
+      noteInput.style.display = normalized === 'exchange' ? 'block' : 'none';
+      noteInput.value = note || '';
+    }
+
+    function setFairyUI(isFairy) {
+      const cb = document.getElementById('entry-fairy');
+      cb.checked = !!isFairy;
+      document.getElementById('messenger-group').style.display = isFairy ? 'none' : 'block';
+      const nameInput = document.getElementById('entry-name');
+      if (isFairy && !nameInput.value.trim()) {
+        nameInput.value = 'От феи';
+      } else if (!isFairy && nameInput.value.trim() === 'От феи') {
+        nameInput.value = '';
+      }
+    }
+
+    function renderFormItems(itemsList) {
+      const container = document.getElementById('form-items-container');
+      const list = itemsList && itemsList.length ? itemsList : [{ name: '', price: '' }];
+      container.innerHTML = list.map((it, idx) => `
+        <div class="form-item-row">
+          <span class="form-item-idx">${idx + 1}.</span>
+          <input type="text" class="form-item-name" placeholder="Название вещи" value="${escapeHtml(it.name)}" required>
+          <input type="number" inputmode="decimal" min="0" step="1" class="form-item-price" placeholder="₽" value="${it.price !== '' && it.price !== null ? it.price : ''}">
+          ${list.length > 1 ? `<button type="button" class="btn-remove-item" onclick="removeFormItemRow(${idx})">✕</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function collectFormItems() {
+      const rows = document.querySelectorAll('#form-items-container .form-item-row');
+      const result = [];
+      rows.forEach(row => {
+        const name = row.querySelector('.form-item-name').value.trim();
+        const priceRaw = row.querySelector('.form-item-price').value.trim();
+        if (name) {
+          result.push({
+            name,
+            price: priceRaw === '' ? '' : Number(priceRaw)
+          });
+        }
+      });
+      return result;
+    }
+
+    window.removeFormItemRow = function(idx) {
+      const current = collectFormItemsFromDOM();
+      current.splice(idx, 1);
+      renderFormItems(current);
+    };
+
+    function collectFormItemsFromDOM() {
+      const rows = document.querySelectorAll('#form-items-container .form-item-row');
+      return Array.from(rows).map(row => ({
+        name: row.querySelector('.form-item-name').value,
+        price: row.querySelector('.form-item-price').value
+      }));
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+      closeAllDropdowns();
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now - offset).toISOString().slice(0, 10);
+    }
+
+    // Логика выпадающих списков автодополнения (Имя и Адрес)
+    function closeAllDropdowns() {
+      document.getElementById('name-dropdown').classList.remove('open');
+      document.getElementById('address-dropdown').classList.remove('open');
+    }
+
+    function showNameDropdown(filterText = '') {
+      const dropdown = document.getElementById('name-dropdown');
+      const contacts = getKnownContacts();
+      const q = filterText.trim().toLowerCase();
+      const matched = contacts.filter(c => !q || c.name.toLowerCase().includes(q));
+
+      if (matched.length === 0) {
+        dropdown.classList.remove('open');
+        return;
+      }
+
+      dropdown.innerHTML = matched.map((c, idx) => `
+        <div class="ac-item" data-ac-name-idx="${idx}">
+          <div>
+            <div class="ac-main">${escapeHtml(c.name)}</div>
+            ${c.address ? `<div class="ac-sub">📍 ${escapeHtml(c.address)}</div>` : ''}
+          </div>
+          <span class="ac-badge">${c.isFairy ? '✨ От феи' : escapeHtml(c.messenger)} (${c.count})</span>
+        </div>
+      `).join('');
+
+      dropdown.querySelectorAll('[data-ac-name-idx]').forEach(el => {
+        el.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          const contact = matched[Number(el.dataset.acNameIdx)];
+          if (!contact) return;
+          document.getElementById('entry-name').value = contact.name;
+          if (contact.address) {
+            document.getElementById('entry-address').value = contact.address;
+          }
+          setFairyUI(contact.isFairy);
+          if (!contact.isFairy && contact.messenger) {
+            setMessengerUI(contact.messenger);
+          }
+          dropdown.classList.remove('open');
+        });
+      });
+
+      dropdown.classList.add('open');
+    }
+
+    function showAddressDropdown(filterText = '') {
+      const dropdown = document.getElementById('address-dropdown');
+      const addresses = getKnownAddresses();
+      const q = filterText.trim().toLowerCase();
+      const matched = addresses.filter(a => !q || a.address.toLowerCase().includes(q));
+
+      if (matched.length === 0) {
+        dropdown.classList.remove('open');
+        return;
+      }
+
+      dropdown.innerHTML = matched.map((a, idx) => `
+        <div class="ac-item" data-ac-addr-idx="${idx}">
+          <div>
+            <div class="ac-main">📍 ${escapeHtml(a.address)}</div>
+            ${a.lastPerson ? `<div class="ac-sub">Контакт: ${escapeHtml(a.lastPerson)}</div>` : ''}
+          </div>
+          <span class="ac-badge">${a.count}</span>
+        </div>
+      `).join('');
+
+      dropdown.querySelectorAll('[data-ac-addr-idx]').forEach(el => {
+        el.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          const item = matched[Number(el.dataset.acAddrIdx)];
+          if (!item) return;
+          document.getElementById('entry-address').value = item.address;
+          dropdown.classList.remove('open');
+        });
+      });
+
+      dropdown.classList.add('open');
+    }
+
+    window.addRepeatForPerson = function(name, address, messenger, isFairy) {
+      document.getElementById('modal-title').textContent = 'Новая запись';
+      document.getElementById('entry-id').value = '';
+      document.getElementById('entry-name').value = name;
+      document.getElementById('entry-date').value = getTodayISO();
+      document.getElementById('entry-address').value = address || '';
+      document.getElementById('bulk-box').classList.remove('open');
+      document.getElementById('bulk-textarea').value = '';
+      setFairyUI(!!isFairy);
+      setMessengerUI(messenger || 'Telegram');
+      setTermsUI('free', '');
+      renderFormItems([{ name: '', price: '' }]);
+      openModal('entry-modal');
+    };
+
+    window.editRecord = function(id) {
+      const rec = records.find(r => r.id === id);
+      if (!rec) return;
+      document.getElementById('modal-title').textContent = 'Редактировать';
+      document.getElementById('entry-id').value = rec.id;
+      document.getElementById('entry-name').value = rec.name || '';
+      document.getElementById('entry-date').value = rec.date || getTodayISO();
+      document.getElementById('entry-address').value = rec.address || '';
+      document.getElementById('bulk-box').classList.remove('open');
+      document.getElementById('bulk-textarea').value = '';
+      setFairyUI(!!rec.isFairy);
+      setMessengerUI(rec.messenger || 'Telegram');
+      setTermsUI(rec.termsType || 'free', rec.termsNote || '');
+      renderFormItems(rec.items && rec.items.length ? rec.items : [{ name: '', price: '' }]);
+      openModal('entry-modal');
+    };
+
+    window.deleteRecord = function(id) {
+      if (!confirm('Удалить эту запись?')) return;
+      records = records.filter(r => r.id !== id);
+      saveRecords();
+      showToast('Запись удалена');
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadRecords();
+      renderAll();
+
+      // Проверка отложенного события установки PWA
+      const installBtn = document.getElementById('install-btn');
+      if (window.__deferredInstallPrompt) {
+        installBtn.hidden = false;
+      }
+
+      installBtn.addEventListener('click', async () => {
+        const promptEvent = window.__deferredInstallPrompt;
+        if (!promptEvent) return;
+        promptEvent.prompt();
+        const { outcome } = await promptEvent.userChoice;
+        if (outcome === 'accepted') {
+          window.__deferredInstallPrompt = null;
+          installBtn.hidden = true;
+        }
+      });
+
+      document.getElementById('help-btn').addEventListener('click', () => openModal('help-modal'));
+      document.getElementById('backup-btn').addEventListener('click', () => openModal('backup-modal'));
+
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeModal(backdrop.id);
+        });
+      });
+
+      // Переключение вкладок
+      document.querySelectorAll('.view-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          currentView = tab.dataset.view;
+          renderAll();
+        });
+      });
+
+      // Кнопка Свернуть / Развернуть все группы
+      document.getElementById('toggle-all-btn').addEventListener('click', () => {
+        const groupEls = document.querySelectorAll('.person-group[data-group]');
+        const allKeys = Array.from(groupEls).map(el => el.dataset.group);
+        if (allKeys.length === 0) return;
+
+        const allCollapsed = allKeys.every(k => collapsedGroups.has(k));
+        if (allCollapsed) {
+          allKeys.forEach(k => collapsedGroups.delete(k));
+        } else {
+          allKeys.forEach(k => collapsedGroups.add(k));
+        }
+        renderAll();
+      });
+
+      // Поиск
+      document.getElementById('search-input').addEventListener('input', renderAll);
+
+      // События полей Имя и Адрес для выпадающего автодополнения
+      const nameInput = document.getElementById('entry-name');
+      nameInput.addEventListener('focus', () => showNameDropdown(nameInput.value));
+      nameInput.addEventListener('input', () => showNameDropdown(nameInput.value));
+      nameInput.addEventListener('blur', () => {
+        setTimeout(() => document.getElementById('name-dropdown').classList.remove('open'), 150);
+      });
+
+      const addrInput = document.getElementById('entry-address');
+      addrInput.addEventListener('focus', () => showAddressDropdown(addrInput.value));
+      addrInput.addEventListener('input', () => showAddressDropdown(addrInput.value));
+      addrInput.addEventListener('blur', () => {
+        setTimeout(() => document.getElementById('address-dropdown').classList.remove('open'), 150);
+      });
+
+      // Кнопка добавления новой записи
+      document.getElementById('add-fab').addEventListener('click', () => {
+        document.getElementById('modal-title').textContent = 'Новая запись';
+        document.getElementById('entry-id').value = '';
+        document.getElementById('entry-form').reset();
+        document.getElementById('entry-date').value = getTodayISO();
+        document.getElementById('bulk-box').classList.remove('open');
+        document.getElementById('bulk-textarea').value = '';
+        setFairyUI(false);
+        setMessengerUI('Telegram');
+        setTermsUI('free', '');
+        renderFormItems([{ name: '', price: '' }]);
+        openModal('entry-modal');
+      });
+
+      // Переключатель "От феи"
+      document.getElementById('entry-fairy').addEventListener('change', (e) => {
+        setFairyUI(e.target.checked);
+      });
+
+      // Селекторы мессенджера и условий
+      document.querySelectorAll('[data-msg]').forEach(opt => {
+        opt.addEventListener('click', () => setMessengerUI(opt.dataset.msg));
+      });
+      document.querySelectorAll('[data-terms]').forEach(opt => {
+        opt.addEventListener('click', () => setTermsUI(opt.dataset.terms, document.getElementById('entry-terms-note').value));
+      });
+
+      // Добавить строку вещи
+      document.getElementById('add-item-row-btn').addEventListener('click', () => {
+        const current = collectFormItemsFromDOM();
+        current.push({ name: '', price: '' });
+        renderFormItems(current);
+        const inputs = document.querySelectorAll('#form-items-container .form-item-name');
+        if (inputs.length) inputs[inputs.length - 1].focus();
+      });
+
+      // Быстрый ввод списком
+      const bulkBox = document.getElementById('bulk-box');
+      const bulkTextarea = document.getElementById('bulk-textarea');
+
+      document.getElementById('toggle-bulk-btn').addEventListener('click', () => {
+        bulkBox.classList.toggle('open');
+        if (bulkBox.classList.contains('open')) {
+          bulkTextarea.focus();
+        }
+      });
+
+      document.getElementById('cancel-bulk-btn').addEventListener('click', () => {
+        bulkBox.classList.remove('open');
+        bulkTextarea.value = '';
+      });
+
+      document.getElementById('apply-bulk-btn').addEventListener('click', () => {
+        const rawText = bulkTextarea.value.trim();
+        if (!rawText) {
+          bulkBox.classList.remove('open');
+          return;
+        }
+
+        const lines = rawText
+          .split(/\n|;/)
+          .map(line => line.replace(/^[\s\d\.\)\-\•\*\—]+/, '').trim())
+          .filter(Boolean);
+
+        if (lines.length === 0) return;
+
+        const existing = collectFormItemsFromDOM().filter(it => it.name.trim() !== '' || it.price !== '');
+        const newItems = lines.map(name => ({ name, price: '' }));
+        renderFormItems([...existing, ...newItems]);
+
+        bulkTextarea.value = '';
+        bulkBox.classList.remove('open');
+        showToast(`Добавлено позиций: ${lines.length}`);
+      });
+
+      // Сохранение формы
+      document.getElementById('entry-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('entry-id').value;
+        const isFairy = document.getElementById('entry-fairy').checked;
+        let name = document.getElementById('entry-name').value.trim();
+        if (!name && isFairy) name = 'От феи';
+        const date = document.getElementById('entry-date').value;
+        const messenger = isFairy ? '' : document.getElementById('entry-messenger').value;
+        const termsType = document.getElementById('entry-terms-type').value;
+        const termsNote = termsType === 'exchange' ? document.getElementById('entry-terms-note').value.trim() : '';
+        const address = document.getElementById('entry-address').value.trim();
+        const items = collectFormItems();
+
+        if (!name || items.length === 0) {
+          alert('Укажите имя (или источник) и хотя бы одну вещь.');
+          return;
+        }
+
+        if (id) {
+          const idx = records.findIndex(r => r.id === id);
+          if (idx !== -1) {
+            records[idx] = { ...records[idx], name, date, isFairy, messenger, termsType, termsNote, address, items };
+          }
+          showToast('Изменения сохранены');
+        } else {
+          records.push({
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            name,
+            date,
+            isFairy,
+            messenger,
+            termsType,
+            termsNote,
+            address,
+            items,
+            createdAt: Date.now()
+          });
+          collapsedGroups.delete(normalizeName(name));
+          showToast('Запись добавлена');
+        }
+
+        saveRecords();
+        closeModal('entry-modal');
+      });
+
+      // Экспорт в JSON
+      document.getElementById('export-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `uchet-veshey-${getTodayISO()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Резервная копия скачана');
+      });
+
+      // Импорт из JSON
+      document.getElementById('import-trigger-btn').addEventListener('click', () => {
+        document.getElementById('import-file-input').click();
+      });
+
+      document.getElementById('import-file-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            if (!Array.isArray(imported)) throw new Error('Invalid format');
+            if (confirm(`Найдено записей: ${imported.length}. Заменить текущие (ОК) или объединить с имеющимися (Отмена)?`)) {
+              records = imported;
+            } else {
+              const ids = new Set(records.map(r => r.id));
+              imported.forEach(item => { if (!ids.has(item.id)) records.push(item); });
+            }
+            saveRecords();
+            closeModal('backup-modal');
+            showToast('Данные загружены');
+          } catch (err) {
+            alert('Ошибка чтения файла. Выберите корректный JSON-файл резервной копии.');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+    });
+  </script>
+</body>
+</html>
